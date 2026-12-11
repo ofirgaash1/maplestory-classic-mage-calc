@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MapleStory Classic – מחשבון EXP למכה לקוסמים</title>
+<style>
+  :root {
+    --bg: #14161b; --panel: #1c1f26; --panel2: #232731; --line: #2e3340;
+    --text: #e6e8ee; --muted: #9aa1b2; --accent: #f0a04b; --accent2: #5cc8f0;
+    --good: #6fd08c; --bad: #ef6b6b; --ice: #7fd3ff; --bolt: #ffd35c;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font: 14px/1.45 system-ui, "Segoe UI", Arial, sans-serif; }
+  header { padding: 14px 20px; border-bottom: 1px solid var(--line);
+    display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  header h1 { font-size: 18px; margin: 0; font-weight: 600; }
+  header .sub { color: var(--muted); font-size: 13px; }
+  header .spacer { flex: 1; }
+  button, select, input { font: inherit; color: inherit; }
+  button { background: var(--panel2); border: 1px solid var(--line); border-radius: 6px;
+    padding: 5px 10px; cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.small { font-size: 12px; padding: 3px 8px; }
+  main { display: grid; grid-template-columns: 340px 1fr; gap: 16px; padding: 16px 20px; align-items: start; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  aside { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px;
+    position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow: auto; }
+  @media (max-width: 900px) { aside { position: static; max-height: none; } }
+  fieldset { border: 1px solid var(--line); border-radius: 8px; margin: 0 0 12px; padding: 10px 12px; }
+  legend { color: var(--accent); padding: 0 6px; font-weight: 600; }
+  .row { display: grid; grid-template-columns: 1fr 96px; align-items: center; gap: 8px; margin: 6px 0; }
+  .row label { color: var(--text); }
+  .row .hint { display: block; color: var(--muted); font-size: 12px; }
+  input[type=number], select { width: 100%; background: var(--bg); border: 1px solid var(--line);
+    border-radius: 6px; padding: 4px 6px; direction: ltr; text-align: left; }
+  input[type=checkbox] { accent-color: var(--accent); }
+  .derived { color: var(--muted); font-size: 12px; margin-top: 6px; direction: ltr; text-align: left;
+    background: var(--bg); border-radius: 6px; padding: 6px 8px; white-space: pre-line; }
+  textarea { width: 100%; min-height: 220px; background: var(--bg); color: var(--text);
+    border: 1px solid var(--line); border-radius: 6px; padding: 6px; direction: ltr;
+    font: 12px/1.4 ui-monospace, Consolas, monospace; }
+  details summary { cursor: pointer; color: var(--accent); font-weight: 600; margin-bottom: 6px; }
+  .btns { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+  section.results { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; min-width: 0; }
+  .toolbar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; color: var(--muted); }
+  .toolbar input[type=search] { background: var(--bg); border: 1px solid var(--line); border-radius: 6px;
+    padding: 4px 8px; color: var(--text); min-width: 180px; }
+  .tablewrap { overflow: auto; direction: ltr; }
+  table { width: 100%; border-collapse: collapse; direction: ltr; }
+  th, td { padding: 7px 8px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+  th { position: sticky; top: 0; background: var(--panel2); color: var(--muted); font-weight: 600;
+    cursor: pointer; user-select: none; font-size: 13px; }
+  th.sorted { color: var(--accent2); }
+  th .arrow { font-size: 10px; margin-left: 3px; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  tr:hover td { background: #20242d; }
+  .exp { color: var(--accent); font-weight: 700; }
+  .skill { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 12px; font-weight: 600;
+    background: #2a2f3b; }
+  .skill.cold_beam { color: var(--ice); } .skill.thunder_bolt { color: var(--bolt); }
+  .skill.magic_claw { color: #c9a6ff; } .skill.energy_bolt { color: #9fd6ff; }
+  .tag { display: inline-block; font-size: 11px; padding: 0 6px; border-radius: 8px; margin-right: 3px; background: #2a2f3b; color: var(--muted); }
+  .tag.weak { color: var(--good); } .tag.strong { color: var(--bad); } .tag.immune { color: var(--bad); text-decoration: line-through; }
+  .tag.boss { color: var(--accent); }
+  .alt { color: var(--muted); font-size: 12px; }
+  .bar { height: 4px; background: var(--accent); border-radius: 2px; margin-top: 3px; opacity: .7; }
+  footer { color: var(--muted); font-size: 12px; padding: 4px 20px 20px; }
+  footer a { color: var(--accent2); }
+  .status { color: var(--muted); font-size: 12px; }
+  #formulaBox { direction: ltr; text-align: left; font: 12px/1.5 ui-monospace, Consolas, monospace;
+    background: var(--bg); padding: 8px; border-radius: 6px; white-space: pre-wrap; color: var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <h1>מחשבון EXP למכה – MapleStory Classic World</h1>
+  <span class="sub">סימולציה של הריגות לכל מפלצת, והסקיל שהכי משתלם עליה</span>
+  <span class="spacer"></span>
+  <button class="small" id="exportBtn" title="מייצא נתוני שחקן, טבלה ונוסחאות לקובץ JSON">Export data</button>
+</header>
+
+<main>
+<aside>
+  <fieldset>
+    <legend>דמות</legend>
+    <div class="row" style="grid-template-columns: 1fr 190px"><label for="cls">מקצוע</label>
+      <select id="cls"></select></div>
+    <div class="row"><label for="level">רמה</label><input type="number" id="level" min="1" max="200"></div>
+    <div class="row"><label for="int">INT כולל<span class="hint">כולל ציוד</span></label><input type="number" id="int" min="0"></div>
+    <div class="row"><label for="matk">Magic Attack מציוד<span class="hint">ציוד + מגילות</span></label><input type="number" id="matk" min="0"></div>
+    <div class="row"><label for="buffOn"><input type="checkbox" id="buffOn"> באף MATK פעיל<span class="hint" id="buffName">Meditation</span></label><input type="number" id="buffMatk" min="0"></div>
+    <div class="row"><label for="critRate">סיכוי קריטי %</label><input type="number" id="critRate" min="0" max="100" step="0.1"></div>
+    <div class="row"><label for="critDmg">בונוס נזק קריטי %<span class="hint">126% בחלון = 26</span></label><input type="number" id="critDmg" min="0" step="0.1"></div>
+    <div class="derived" id="derived"></div>
+  </fieldset>
+
+  <fieldset>
+    <legend>רמות סקילים</legend>
+    <div id="skillInputs"></div>
+    <div class="derived" id="skillDerived"></div>
+  </fieldset>
+
+  <fieldset>
+    <legend>הגדרות סימולציה</legend>
+    <div class="row"><label for="sims">הריגות מדומות למפלצת</label><input type="number" id="sims" min="100" max="50000" step="100"></div>
+    <div class="row"><label for="aoeTargets">מפלצות בטווח Thunder Bolt<span class="hint">1 = בלי AoE</span></label><input type="number" id="aoeTargets" min="1" max="6"></div>
+    <div class="row"><label for="showBosses">להציג בוסים</label><input type="checkbox" id="showBosses" style="justify-self:start"></div>
+  </fieldset>
+
+  <details>
+    <summary>רשימת מפלצות (CSV)</summary>
+    <div class="status">name,lvl,hp,mdef,exp,attributes – אלמנטים מופרדים ב-; (למשל Ice weak; Lightning strong)</div>
+    <textarea id="mobsCsv" spellcheck="false"></textarea>
+    <div class="status" id="mobsStatus"></div>
+  </details>
+
+  <div class="btns">
+    <button class="small" id="resetBtn" title="מחזיר את כל הנתונים לברירת המחדל">איפוס לברירת מחדל</button>
+  </div>
+  <div class="status" id="saveStatus" style="margin-top:6px"></div>
+</aside>
+
+<section class="results">
+  <div class="toolbar">
+    <input type="search" id="search" placeholder="חיפוש מפלצת...">
+    <label>רמה <input type="number" id="minLv" style="width:60px"> – <input type="number" id="maxLv" style="width:60px"></label>
+    <span class="status" id="runStatus"></span>
+  </div>
+  <div class="tablewrap">
+    <table id="results">
+      <thead><tr>
+        <th data-key="name">Monster</th>
+        <th data-key="lvl">Lv</th>
+        <th data-key="hp">HP</th>
+        <th data-key="mdef">M.DEF</th>
+        <th data-key="exp">EXP</th>
+        <th data-key="attrs">Elements</th>
+        <th data-key="bestSkill">Best skill</th>
+        <th data-key="avgCast">Avg dmg / cast</th>
+        <th data-key="casts">Casts to kill</th>
+        <th data-key="expPerCast">EXP / cast</th>
+        <th data-key="runner">Runner-up</th>
+      </tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+  <details style="margin-top:12px">
+    <summary>נוסחאות</summary>
+    <div id="formulaBox"></div>
+  </details>
+</section>
+</main>
+
+<footer>
+  נוסחאות הנזק, טבלאות הסקילים ונתוני המפלצות מבוססים על
+  <a href="https://meowdb.com" target="_blank" rel="noopener">NiaDB (meowdb.com)</a>.
+  הנוסחאות לא מאומתות רשמית. הנתונים שלך נשמרים רק בדפדפן הזה.
+</footer>
+
+<script>
+'use strict';
+
+// ---------- Static game data ----------
+// Per-level rows: [mp, basicAttack, masteryLevel]. Index 0 = level 1.
+const SKILLS = {
+  energy_bolt: { name: 'Energy Bolt', element: null, hits: 1, targets: 1,
+    table: [[8,90,1],[8,92,1],[8,94,1],[8,96,2],[9,98,2],[9,100,3],[9,102,3],[10,104,4],[10,106,4],[11,108,5],[11,110,5],[12,112,6],[12,114,6],[13,116,7],[13,118,7],[14,120,8],[14,122,8],[15,124,9],[15,126,9],[16,130,10]] },
+  magic_claw: { name: 'Magic Claw', element: null, hits: 2, targets: 1,
+    table: [[10,45,1],[10,46,1],[10,47,1],[10,48,2],[11,49,2],[11,50,3],[11,51,3],[12,52,4],[12,53,4],[13,54,5],[13,55,5],[14,56,6],[14,57,6],[15,58,7],[15,59,7],[16,60,8],[17,61,8],[18,62,9],[19,63,9],[20,65,10]] },
+  cold_beam: { name: 'Cold Beam', element: 'ice', hits: 1, targets: 1,
+    table: [[11,120,1],[11,122,1],[12,124,1],[12,126,1],[12,128,1],[13,130,2],[13,132,2],[13,134,2],[14,136,3],[14,138,3],[14,140,3],[15,142,4],[15,144,4],[15,146,4],[16,148,5],[16,150,5],[16,152,5],[17,154,6],[17,156,6],[17,158,6],[18,160,7],[18,162,7],[18,164,7],[19,166,8],[19,168,8],[19,170,8],[20,172,9],[20,174,9],[20,176,9],[22,180,10]] },
+  thunder_bolt: { name: 'Thunder Bolt', element: 'lightning', hits: 1, targets: 6, aoe: true,
+    table: [[20,50,1],[20,51,1],[22,52,1],[22,53,1],[22,54,1],[24,55,2],[24,56,2],[24,57,2],[26,58,3],[26,59,3],[26,60,3],[28,61,4],[28,62,4],[28,63,4],[30,64,5],[30,65,5],[30,66,5],[32,67,6],[32,68,6],[32,69,6],[34,70,7],[34,71,7],[34,72,7],[36,73,8],[36,74,8],[36,75,8],[38,76,9],[38,77,9],[38,78,9],[40,80,10]] },
+};
+
+// Classes: which skills each one has. Cleric to be added later.
+const CLASSES = {
+  il_wizard: { name: 'Wizard (Ice/Lightning)', buffName: 'Meditation',
+    skills: ['energy_bolt', 'magic_claw', 'cold_beam', 'thunder_bolt'] },
+};
+
+const DEFAULT_MOBS_CSV = `name,lvl,hp,mdef,exp,attributes
+Snail,1,45,0,2,
+Blue Snail,2,51,0,4,
+Shroom,3,62,0,6,
+Stump,5,133,0,10,Fire weak
+Pig,7,128,0,13,
+Orange Mushroom,8,142,0,15,
+Ribbon Pig,10,172,0,19,
+Dark Stump,11,236,0,21,Fire weak
+Axe Stump,17,371,0,32,Fire weak
+Horny Mushroom,22,403,0,41,
+Dark Axe Stump,23,547,0,43,Fire weak
+Ligator,31,853,0,58,Fire weak; Ice strong
+Fire Boar,32,842,0,60,Fire strong; Ice weak
+Jr. Wraith,34,982,0,66,Holy weak; Fire weak; Undead
+Tortie,46,2226,0,111,Projectile; Magic
+Wraith,48,2350,0,122,HP +50; Holy weak; Undead
+Croco,52,3136,0,146,Fire weak; Ice strong
+Wild Kargo,62,5057,0,231,
+Rocky Mask,24,479,0,45,
+Slime,6,115,5,12,Lightning weak
+Jr. Necki,21,272,5,39,
+Stone Golem,56,5134,5,175,Poison strong
+Tauromacis,70,9328,5,337,HP +97; MP +12; Ice weak; Lightning strong; Magic
+Glowshroom,39,1377,5,82,
+Rotten Mushroom,56,3520,5,183,Holy weak; Poison strong; Undead
+Bubbling,15,259,10,28,Lightning weak
+Blue Mushroom,19,342,10,35,
+Wild Boar,25,510,10,46,
+Curse Eye,33,1001,10,63,Poison strong
+Lorang,38,1714,10,78,Lightning weak
+Clang,49,2657,10,127,Lightning weak
+Raffle,40,1722,10,85,Fire weak; Ice strong
+Aqumander,43,2069,10,98,Ice strong; Lightning weak
+Rafflesia,47,2285,10,117,Fire weak; Ice strong; Poison strong
+Myewood,54,3924,10,160,Fire weak; Lightning strong; Projectile
+Sporewood,59,4834,10,201,HP +55; MP +10; Holy weak; Fire weak; Poison strong; Undead; Projectile
+Rotten Mushmom,60,86400,10,844,BOSS; AUTO-AGG; HP +864; MP +20; Holy weak; Fire weak; Poison strong; Undead; Plant; Magic; Jump
+Mano,20,7420,10,148,BOSS; AUTO-AGG; HP +74; MP +1
+Shade,48,47000,10,488,BOSS; AUTO-AGG; HP +470; MP +25; Holy weak; Poison strong; Undead
+Stumpy,35,19220,10,276,BOSS; AUTO-AGG; HP +192; MP +15; Fire weak; Lightning strong; Projectile; Jump
+King Clang,50,53640,10,532,BOSS; AUTO-AGG; HP +642; MP +20; Lightning weak; Jump
+Red Snail,4,68,15,8,
+Octopus,12,191,15,23,Lightning weak
+Stirge,20,296,15,37,
+Ghost Stump,19,404,15,35,Fire weak
+Copper Drake,45,2379,15,107,Fire strong; Ice weak
+Drake,50,2950,15,133,Fire strong; Ice strong
+Red Drake,60,5184,15,211,Fire strong; Ice weak; Projectile; Magic
+Golden Stirge,42,1278,15,93,
+Skeledog,44,2134,15,102,Holy weak; Undead
+Mummydog,47,2513,15,117,Holy weak; Undead
+Skeleton Soldier,57,3872,15,183,Holy weak; Undead
+Officer Skeleton,63,5976,15,242,Holy weak; Undead
+Commander Skeleton,73,11915,15,390,HP +119; Holy weak; Ice strong; Poison immune; Undead
+Mushmom,40,34440,15,340,BOSS; AUTO-AGG; HP +344; MP +20; Fire weak; Plant; Jump
+Jr. Balrog,80,325400,15,2188,BOSS; AUTO-AGG; HP +1627; MP +50; Holy weak; Poison immune; Devil; Projectile; Magic
+Green Mushroom,14,233,20,26,Poison immune
+Zombie Mushroom,24,436,20,45,Holy weak; Undead
+Evil Eye,27,606,20,50,
+Lupin,37,1336,20,75,Mammal; Projectile
+Cold Eye,40,1894,20,85,Fire weak; Ice strong
+Zombie Lupin,41,1774,20,89,Holy weak; Undead; Projectile
+Malady,55,2998,20,167,Holy weak; Fire strong; Ice strong
+Echopus,45,2163,20,107,Lightning weak
+Duskmander,50,2682,20,133,Ice weak; Poison strong
+Zombie Mushmom,55,66640,20,668,BOSS; AUTO-AGG; HP +666; MP +22; Holy weak; Undead; Jump
+Dark Stone Golem,58,5428,25,192,Holy weak; Fire strong; Poison strong
+Taurospear,75,12535,25,429,HP +120; MP +15; Ice weak; Lightning strong; Magic
+Wooden Mask,23,462,30,43,
+Jr. Boogie 1,35,1395,50,69,Poison strong
+Jr. Boogie 2,35,1395,50,69,Poison strong
+Iron Hog,28,572,100,52,Lightning weak
+Fairy 2,29,593,500,54,Holy strong; Lightning strong; Poison weak
+Fairy 3,29,593,500,54,Holy strong; Lightning strong; Poison weak
+Fairy 4,29,593,500,54,Holy strong; Lightning strong; Poison weak`;
+
+const DEFAULTS = {
+  cls: 'il_wizard', level: 46, int: 227, matk: 90, buffOn: true, buffMatk: 25,
+  critRate: 7, critDmg: 26,
+  skillLv: { energy_bolt: 2, magic_claw: 20, cold_beam: 8, thunder_bolt: 10 },
+  sims: 4000, aoeTargets: 1, showBosses: false, minLv: '', maxLv: '',
+  mobsCsv: DEFAULT_MOBS_CSV, sortKey: 'expPerCast', sortDir: -1,
+};
+
+const STORE_KEY = 'msc-mage-calc-v1';
+
+const FORMULAS = [
+  'MagicTotal = floor(INT / 2) + EquipMATK + BuffMATK',
+  'S = SkillBasicAttack / 100',
+  'm = (MasteryLevel / 10 + 0.1) * 0.7',
+  'MIN = S * MagicTotal * (1 + INT * m / 125)',
+  'MAX = S * MagicTotal * (1 + INT / 125)',
+  'Raw roll = uniform(MIN, MAX), rolled separately for every hit',
+  'Defense: hit = Raw * 100 / (MDEF + 100)',
+  'Element: weak x1.25, strong (resistant) x0.75, immune x0, neutral x1',
+  'Higher-level target (Gap = MobLv - PlayerLv): Gap<=0: 1; 1..9: 1/(1 + Gap^2*0.005); >=10: 1/(1 + Gap*0.05)',
+  'Critical: with probability CritRate, hit *= (1 + CritDmgBonus)',
+  'Final hit = trunc(clamp(value, 1, 99999))',
+  'Casts to kill = average over N simulated kills (Magic Claw = 2 hits per cast)',
+  'EXP per cast = EXP / casts to kill (x targets for Thunder Bolt when AoE targets > 1)',
+];
+
+// ---------- State ----------
+let state = loadState();
+
+function loadState() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
+    if (saved && typeof saved === 'object') {
+      return { ...structuredClone(DEFAULTS), ...saved,
+        skillLv: { ...DEFAULTS.skillLv, ...(saved.skillLv || {}) } };
+    }
+  } catch (e) { /* ignore broken storage */ }
+  return structuredClone(DEFAULTS);
+}
+
+function saveState() {
+  try {
+    localStorage.setItem(STORE_KEY, JSON.stringify(state));
+    $('saveStatus').textContent = 'נשמר בדפדפן ✓';
+  } catch (e) {
+    $('saveStatus').textContent = 'לא ניתן לשמור בדפדפן הזה';
+  }
+}
+
+const $ = id => document.getElementById(id);
+
+// ---------- Parsing ----------
+function parseMobs(csv) {
+  const lines = csv.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  const mobs = []; const errors = [];
+  lines.forEach((line, i) => {
+    if (i === 0 && /^name\s*,/i.test(line)) return;
+    const parts = line.split(',');
+    if (parts.length < 5) { errors.push(i + 1); return; }
+    const [name, lvl, hp, mdef, exp] = parts;
+    const attrs = parts.slice(5).join(',').trim();
+    const m = { name: name.trim(), lvl: +lvl, hp: +hp, mdef: +mdef, exp: +exp, attrs };
+    if (!m.name || [m.lvl, m.hp, m.mdef, m.exp].some(v => !Number.isFinite(v)) || m.hp <= 0) { errors.push(i + 1); return; }
+    m.boss = /\bBOSS\b/i.test(attrs);
+    m.elems = parseElements(attrs);
+    mobs.push(m);
+  });
+  return { mobs, errors };
+}
+
+function parseElements(attrs) {
+  const out = {};
+  const re = /(Fire|Ice|Lightning|Poison|Holy|Dark)\s+(weak|strong|immune)/gi;
+  let r;
+  while ((r = re.exec(attrs))) out[r[1].toLowerCase()] = r[2].toLowerCase();
+  return out;
+}
+
+function elemMult(mob, element) {
+  if (!element) return 1;
+  const e = mob.elems[element];
+  if (e === 'weak') return 1.25;
+  if (e === 'strong') return 0.75;
+  if (e === 'immune') return 0;
+  return 1;
+}
+
+function levelScale(mobLv, playerLv) {
+  const gap = mobLv - playerLv;
+  if (gap <= 0) return 1;
+  if (gap < 10) return 1 / (1 + gap * gap * 0.005);
+  return 1 / (1 + gap * 0.05);
+}
+
+// ---------- Damage ----------
+function magicTotal() {
+  return Math.floor(state.int / 2) + (+state.matk || 0) + (state.buffOn ? (+state.buffMatk || 0) : 0);
+}
+
+function skillRow(key) {
+  const lv = state.skillLv[key] | 0;
+  if (lv <= 0) return null;
+  const t = SKILLS[key].table;
+  const [mp, atk, mastery] = t[Math.min(lv, t.length) - 1];
+  return { lv: Math.min(lv, t.length), mp, atk, mastery };
+}
+
+function rawRange(key) {
+  const row = skillRow(key);
+  if (!row) return null;
+  const S = row.atk / 100;
+  const m = (row.mastery / 10 + 0.1) * 0.7;
+  const MT = magicTotal();
+  return { ...row, m, min: S * MT * (1 + state.int * m / 125), max: S * MT * (1 + state.int / 125) };
+}
+
+// Simulate kills; returns average casts to kill and average damage per cast.
+function simulate(mob, key, range, n) {
+  const sk = SKILLS[key];
+  const mult = (100 / (mob.mdef + 100)) * elemMult(mob, sk.element) * levelScale(mob.lvl, state.level);
+  const c = (+state.critRate || 0) / 100, d = (+state.critDmg || 0) / 100;
+  const lo = range.min * mult, span = (range.max - range.min) * mult;
+  const avgHit = (lo + span / 2) * (1 + c * d);
+  const avgCast = avgHit * sk.hits;
+  if (mult <= 0) return { casts: Infinity, avgCast: 0 };
+  // Very large HP pools: analytic estimate is accurate and far cheaper.
+  if (mob.hp / Math.max(avgCast, 1) > 60) return { casts: mob.hp / avgCast + 0.5, avgCast };
+  let total = 0;
+  for (let k = 0; k < n; k++) {
+    let hp = mob.hp, casts = 0;
+    while (hp > 0) {
+      casts++;
+      for (let h = 0; h < sk.hits && hp > 0; h++) {
+        let x = lo + Math.random() * span;
+        if (Math.random() < c) x *= 1 + d;
+        hp -= Math.max(1, Math.min(99999, Math.trunc(x)));
+      }
+    }
+    total += casts;
+  }
+  return { casts: total / n, avgCast };
+}
+
+// ---------- Rendering ----------
+let results = [];
+
+function run() {
+  const t0 = performance.now();
+  const { mobs, errors } = parseMobs(state.mobsCsv);
+  $('mobsStatus').textContent = `${mobs.length} מפלצות` + (errors.length ? ` · שורות לא תקינות: ${errors.join(', ')}` : '');
+  const cls = CLASSES[state.cls];
+  const ranges = {};
+  cls.skills.forEach(k => { const r = rawRange(k); if (r) ranges[k] = r; });
+  const n = Math.max(100, Math.min(50000, state.sims | 0));
+  const targets = Math.max(1, Math.min(6, state.aoeTargets | 0));
+
+  results = mobs.map(mob => {
+    const options = Object.keys(ranges).map(k => {
+      const s = simulate(mob, k, ranges[k], n);
+      const t = SKILLS[k].aoe ? targets : 1;
+      return { key: k, casts: s.casts, avgCast: s.avgCast, expPerCast: s.casts === Infinity ? 0 : mob.exp * t / s.casts, targets: t };
+    }).sort((a, b) => b.expPerCast - a.expPerCast);
+    const best = options[0] || { key: null, casts: NaN, avgCast: 0, expPerCast: 0 };
+    const runner = options[1] || null;
+    return { ...mob, bestSkill: best.key, casts: best.casts, avgCast: best.avgCast,
+      expPerCast: best.expPerCast, bestTargets: best.targets, runnerOpt: runner,
+      runner: runner ? runner.expPerCast : 0, options };
+  });
+  render();
+  $('runStatus').textContent = `${n.toLocaleString()} הריגות למפלצת · ${Math.round(performance.now() - t0)}ms`;
+}
+
+function render() {
+  const q = $('search').value.trim().toLowerCase();
+  const minLv = state.minLv === '' ? -Infinity : +state.minLv;
+  const maxLv = state.maxLv === '' ? Infinity : +state.maxLv;
+  let rows = results.filter(r => (state.showBosses || !r.boss)
+    && r.lvl >= minLv && r.lvl <= maxLv && (!q || r.name.toLowerCase().includes(q)));
+  const k = state.sortKey, dir = state.sortDir;
+  rows.sort((a, b) => {
+    let va = a[k], vb = b[k];
+    if (k === 'bestSkill') { va = SKILLS[va]?.name || ''; vb = SKILLS[vb]?.name || ''; }
+    if (typeof va === 'string') return dir * va.localeCompare(vb);
+    return dir * ((va ?? 0) - (vb ?? 0));
+  });
+  const maxExp = Math.max(1, ...rows.map(r => r.expPerCast));
+  const fmt = (v, d = 0) => Number.isFinite(v) ? v.toLocaleString('en-US', { maximumFractionDigits: d, minimumFractionDigits: d }) : '—';
+  $('results').querySelector('tbody').innerHTML = rows.map(r => `
+    <tr>
+      <td>${esc(r.name)}</td>
+      <td class="num">${r.lvl}</td>
+      <td class="num">${fmt(r.hp)}</td>
+      <td class="num">${r.mdef}</td>
+      <td class="num">${fmt(r.exp)}</td>
+      <td>${tags(r)}</td>
+      <td>${r.bestSkill ? `<span class="skill ${r.bestSkill}">${SKILLS[r.bestSkill].name}${r.bestTargets > 1 ? ' ×' + r.bestTargets : ''}</span>` : '—'}</td>
+      <td class="num">${fmt(r.avgCast)}</td>
+      <td class="num">${fmt(r.casts, 2)}</td>
+      <td class="num"><span class="exp">${fmt(r.expPerCast, 1)}</span><div class="bar" style="width:${(r.expPerCast / maxExp * 100).toFixed(1)}%"></div></td>
+      <td class="alt">${r.runnerOpt ? `${SKILLS[r.runnerOpt.key].name} ${fmt(r.runnerOpt.expPerCast, 1)}` : '—'}</td>
+    </tr>`).join('');
+  document.querySelectorAll('th').forEach(th => {
+    const on = th.dataset.key === k;
+    th.classList.toggle('sorted', on);
+    th.querySelector('.arrow')?.remove();
+    if (on) th.insertAdjacentHTML('beforeend', `<span class="arrow">${dir < 0 ? '▼' : '▲'}</span>`);
+  });
+}
+
+function tags(r) {
+  let out = r.boss ? '<span class="tag boss">BOSS</span>' : '';
+  for (const [el, kind] of Object.entries(r.elems)) {
+    out += `<span class="tag ${kind}">${el[0].toUpperCase() + el.slice(1)} ${kind}</span>`;
+  }
+  return out;
+}
+
+function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+
+function renderDerived() {
+  const MT = magicTotal();
+  $('derived').textContent = `MagicTotal = floor(${state.int}/2) + ${state.matk || 0}${state.buffOn ? ' + ' + (state.buffMatk || 0) : ''} = ${MT}`;
+  const cls = CLASSES[state.cls];
+  $('skillDerived').textContent = cls.skills.map(k => {
+    const r = rawRange(k);
+    if (!r) return `${SKILLS[k].name}: לא נלמד`;
+    return `${SKILLS[k].name} Lv${r.lv}: ATK ${r.atk}, Mastery ${r.mastery}, MP ${r.mp}\n  raw ${Math.round(r.min)}–${Math.round(r.max)}${SKILLS[k].hits > 1 ? ' per hit ×' + SKILLS[k].hits : ''}`;
+  }).join('\n');
+  $('formulaBox').textContent = FORMULAS.join('\n');
+}
+
+// ---------- Inputs ----------
+function buildInputs() {
+  $('cls').innerHTML = Object.entries(CLASSES).map(([k, c]) => `<option value="${k}">${c.name}</option>`).join('');
+  const cls = CLASSES[state.cls] || CLASSES.il_wizard;
+  $('buffName').textContent = cls.buffName;
+  $('skillInputs').innerHTML = cls.skills.map(k => `
+    <div class="row"><label for="sk_${k}">${SKILLS[k].name}<span class="hint">מקס' ${SKILLS[k].table.length}</span></label>
+    <input type="number" id="sk_${k}" min="0" max="${SKILLS[k].table.length}" data-skill="${k}"></div>`).join('');
+}
+
+const FIELDS = ['level', 'int', 'matk', 'buffMatk', 'critRate', 'critDmg', 'sims', 'aoeTargets'];
+
+function fillInputs() {
+  $('cls').value = state.cls;
+  FIELDS.forEach(f => $(f).value = state[f]);
+  $('buffOn').checked = !!state.buffOn;
+  $('showBosses').checked = !!state.showBosses;
+  $('minLv').value = state.minLv; $('maxLv').value = state.maxLv;
+  $('mobsCsv').value = state.mobsCsv;
+  document.querySelectorAll('[data-skill]').forEach(el => el.value = state.skillLv[el.dataset.skill] ?? 0);
+}
+
+let timer = null;
+function scheduleRun() {
+  clearTimeout(timer);
+  timer = setTimeout(() => { renderDerived(); run(); saveState(); }, 250);
+}
+
+function wire() {
+  FIELDS.forEach(f => $(f).addEventListener('input', e => { state[f] = e.target.value === '' ? 0 : +e.target.value; scheduleRun(); }));
+  $('buffOn').addEventListener('change', e => { state.buffOn = e.target.checked; scheduleRun(); });
+  $('showBosses').addEventListener('change', e => { state.showBosses = e.target.checked; saveState(); render(); });
+  $('cls').addEventListener('change', e => { state.cls = e.target.value; buildInputs(); fillInputs(); wireSkills(); scheduleRun(); });
+  $('mobsCsv').addEventListener('input', e => { state.mobsCsv = e.target.value; scheduleRun(); });
+  ['minLv', 'maxLv'].forEach(f => $(f).addEventListener('input', e => { state[f] = e.target.value; saveState(); render(); }));
+  $('search').addEventListener('input', render);
+  document.querySelectorAll('th').forEach(th => th.addEventListener('click', () => {
+    const k = th.dataset.key;
+    if (state.sortKey === k) state.sortDir *= -1;
+    else { state.sortKey = k; state.sortDir = ['name', 'attrs', 'bestSkill'].includes(k) ? 1 : -1; }
+    saveState(); render();
+  }));
+  $('resetBtn').addEventListener('click', () => {
+    if (!confirm('לאפס את כל הנתונים לברירת המחדל? השינויים שלך יימחקו.')) return;
+    state = structuredClone(DEFAULTS);
+    buildInputs(); fillInputs(); wireSkills(); renderDerived(); run(); saveState();
+  });
+  $('exportBtn').addEventListener('click', exportData);
+  wireSkills();
+}
+
+function wireSkills() {
+  document.querySelectorAll('[data-skill]').forEach(el => el.addEventListener('input', e => {
+    state.skillLv[e.target.dataset.skill] = e.target.value === '' ? 0 : +e.target.value;
+    scheduleRun();
+  }));
+}
+
+// ---------- Export ----------
+function exportData() {
+  const cls = CLASSES[state.cls];
+  const data = {
+    exportedAt: new Date().toISOString(),
+    source: 'MapleStory Classic World mage EXP-per-cast calculator. Formulas and data based on NiaDB (meowdb.com).',
+    player: {
+      class: cls.name, level: state.level, totalINT: state.int, equipMATK: state.matk,
+      buff: { name: cls.buffName, active: state.buffOn, matk: state.buffMatk },
+      magicTotal: magicTotal(), critRatePct: state.critRate, critDamageBonusPct: state.critDmg,
+      skills: Object.fromEntries(cls.skills.map(k => {
+        const r = rawRange(k);
+        return [SKILLS[k].name, r ? { level: r.lv, basicAttack: r.atk, mastery: r.mastery, mp: r.mp,
+          hitsPerCast: SKILLS[k].hits, rawMin: Math.round(r.min), rawMax: Math.round(r.max) } : { level: 0 }];
+      })),
+    },
+    simulation: { killsPerMonster: state.sims, thunderBoltTargets: state.aoeTargets },
+    formulas: FORMULAS,
+    results: results.map(r => ({
+      monster: r.name, level: r.lvl, hp: r.hp, mdef: r.mdef, exp: r.exp, attributes: r.attrs, boss: r.boss,
+      bestSkill: r.bestSkill ? SKILLS[r.bestSkill].name : null,
+      avgDamagePerCast: Math.round(r.avgCast), castsToKill: +r.casts.toFixed(2), expPerCast: +r.expPerCast.toFixed(2),
+      allSkills: r.options.map(o => ({ skill: SKILLS[o.key].name, castsToKill: +o.casts.toFixed(2), expPerCast: +o.expPerCast.toFixed(2) })),
+    })).sort((a, b) => b.expPerCast - a.expPerCast),
+  };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `maple-mage-calc-${new Date().toISOString().slice(0, 10)}.json`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+// ---------- Init ----------
+buildInputs();
+fillInputs();
+wire();
+renderDerived();
+run();
+saveState();
+</script>
+</body>
+</html>
