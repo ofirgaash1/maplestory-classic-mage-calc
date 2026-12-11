@@ -175,10 +175,31 @@ const SKILLS = {
     table: [[20,50,1],[20,51,1],[22,52,1],[22,53,1],[22,54,1],[24,55,2],[24,56,2],[24,57,2],[26,58,3],[26,59,3],[26,60,3],[28,61,4],[28,62,4],[28,63,4],[30,64,5],[30,65,5],[30,66,5],[32,67,6],[32,68,6],[32,69,6],[34,70,7],[34,71,7],[34,72,7],[36,73,8],[36,74,8],[36,75,8],[38,76,9],[38,77,9],[38,78,9],[40,80,10]] },
 };
 
-// Classes: which skills each one has. Cleric to be added later.
+// Holy Arrow: only levels 1, 5, 10, 15, 20, 25, 30 are known.
+// Attack follows +2 per level (110 at Lv1 ... 158 at Lv25) and 170 at Lv30.
+// MP is interpolated between the known levels. Mastery is assumed to follow
+// the same pattern as the other spells (Lv1-5: 1, then +1 every 3 levels, 10 at Lv30).
+SKILLS.holy_arrow = { name: 'Holy Arrow', element: 'holy', hits: 1, targets: 1, estimated: true,
+  table: (() => {
+    const mpKnown = { 1: 14, 5: 15, 10: 17, 15: 19, 20: 22, 25: 24, 30: 28 };
+    const pts = Object.keys(mpKnown).map(Number);
+    const rows = [];
+    for (let lv = 1; lv <= 30; lv++) {
+      const a = pts.filter(p => p <= lv).pop(), b = pts.find(p => p >= lv);
+      const mp = a === b ? mpKnown[a] : Math.round(mpKnown[a] + (mpKnown[b] - mpKnown[a]) * (lv - a) / (b - a));
+      const atk = lv === 30 ? 170 : 108 + 2 * lv;
+      const mastery = lv <= 5 ? 1 : 1 + Math.floor((lv - 3) / 3);
+      rows.push([mp, atk, mastery]);
+    }
+    return rows;
+  })() };
+
+// Classes: which attack skills each one has.
 const CLASSES = {
   il_wizard: { name: 'Wizard (Ice/Lightning)', buffName: 'Meditation',
     skills: ['energy_bolt', 'magic_claw', 'cold_beam', 'thunder_bolt'] },
+  cleric: { name: 'Cleric', buffName: 'לקלריק אין באף MATK', noBuff: true,
+    skills: ['energy_bolt', 'magic_claw', 'holy_arrow'] },
 };
 
 const DEFAULT_MOBS_CSV = `name,lvl,hp,mdef,exp,attributes
@@ -261,7 +282,7 @@ Fairy 4,29,593,500,54,Holy strong; Lightning strong; Poison weak`;
 const DEFAULTS = {
   cls: 'il_wizard', level: 46, int: 227, matk: 90, buffOn: true, buffMatk: 25,
   critRate: 7, critDmg: 26,
-  skillLv: { energy_bolt: 2, magic_claw: 20, cold_beam: 8, thunder_bolt: 10 },
+  skillLv: { energy_bolt: 2, magic_claw: 20, cold_beam: 8, thunder_bolt: 10, holy_arrow: 0 },
   sims: 4000, aoeTargets: 1, showBosses: false, minLv: '', maxLv: '',
   mobsCsv: DEFAULT_MOBS_CSV, sortKey: 'expPerCast', sortDir: -1,
 };
@@ -495,7 +516,7 @@ function buildInputs() {
   const cls = CLASSES[state.cls] || CLASSES.il_wizard;
   $('buffName').textContent = cls.buffName;
   $('skillInputs').innerHTML = cls.skills.map(k => `
-    <div class="row"><label for="sk_${k}">${SKILLS[k].name}<span class="hint">מקס' ${SKILLS[k].table.length}</span></label>
+    <div class="row"><label for="sk_${k}">${SKILLS[k].name}<span class="hint">מקס' ${SKILLS[k].table.length}${SKILLS[k].estimated ? ' · חלק מהערכים משוערים' : ''}</span></label>
     <input type="number" id="sk_${k}" min="0" max="${SKILLS[k].table.length}" data-skill="${k}"></div>`).join('');
 }
 
@@ -521,7 +542,7 @@ function wire() {
   FIELDS.forEach(f => $(f).addEventListener('input', e => { state[f] = e.target.value === '' ? 0 : +e.target.value; scheduleRun(); }));
   $('buffOn').addEventListener('change', e => { state.buffOn = e.target.checked; scheduleRun(); });
   $('showBosses').addEventListener('change', e => { state.showBosses = e.target.checked; saveState(); render(); });
-  $('cls').addEventListener('change', e => { state.cls = e.target.value; buildInputs(); fillInputs(); wireSkills(); scheduleRun(); });
+  $('cls').addEventListener('change', e => { state.cls = e.target.value; state.buffOn = !CLASSES[state.cls].noBuff; buildInputs(); fillInputs(); wireSkills(); scheduleRun(); });
   $('mobsCsv').addEventListener('input', e => { state.mobsCsv = e.target.value; scheduleRun(); });
   ['minLv', 'maxLv'].forEach(f => $(f).addEventListener('input', e => { state[f] = e.target.value; saveState(); render(); }));
   $('search').addEventListener('input', render);
