@@ -61,6 +61,7 @@
     background: #2a2f3b; }
   .skill.cold_beam { color: var(--ice); } .skill.thunder_bolt { color: var(--bolt); }
   .skill.magic_claw { color: #c9a6ff; } .skill.energy_bolt { color: #9fd6ff; }
+  .skill.holy_arrow { color: #fff1a8; } .skill.either { color: var(--text); }
   .tag { display: inline-block; font-size: 11px; padding: 0 6px; border-radius: 8px; margin-right: 3px; background: #2a2f3b; color: var(--muted); }
   .tag.weak { color: var(--good); } .tag.strong { color: var(--bad); } .tag.immune { color: var(--bad); text-decoration: line-through; }
   .tag.boss { color: var(--accent); }
@@ -105,7 +106,7 @@
   <fieldset>
     <legend>הגדרות סימולציה</legend>
     <div class="row"><label for="sims">הריגות מדומות למפלצת</label><input type="number" id="sims" min="100" max="50000" step="100"></div>
-    <div class="row"><label for="aoeTargets">מפלצות בטווח Thunder Bolt<span class="hint">1 = בלי AoE</span></label><input type="number" id="aoeTargets" min="1" max="6"></div>
+    <div class="row"><label for="aoeTargets">מפלצות בטווח Thunder Bolt</label><input type="number" id="aoeTargets" min="1" max="6"></div>
     <div class="row"><label for="showBosses">להציג בוסים</label><input type="checkbox" id="showBosses" style="justify-self:start"></div>
   </fieldset>
 
@@ -282,12 +283,13 @@ Fairy 4,29,593,500,54,Holy strong; Lightning strong; Poison weak`;
 const DEFAULTS = {
   cls: 'il_wizard', level: 46, int: 227, matk: 90, buffOn: true, buffMatk: 25,
   critRate: 7, critDmg: 26,
-  skillLv: { energy_bolt: 2, magic_claw: 20, cold_beam: 8, thunder_bolt: 10, holy_arrow: 0 },
+  skillLv: { energy_bolt: 2, magic_claw: 20, cold_beam: 30, thunder_bolt: 1, holy_arrow: 0 },
   sims: 4000, aoeTargets: 1, showBosses: false, minLv: '', maxLv: '',
   mobsCsv: DEFAULT_MOBS_CSV, sortKey: 'expPerCast', sortDir: -1,
 };
 
-const STORE_KEY = 'msc-mage-calc-v1';
+// v2: new default skill levels after the 2nd-job SP reset.
+const STORE_KEY = 'msc-mage-calc-v2';
 
 const FORMULAS = [
   'MagicTotal = floor(INT / 2) + EquipMATK + BuffMATK',
@@ -442,8 +444,11 @@ function run() {
       return { key: k, casts: s.casts, avgCast: s.avgCast, expPerCast: s.casts === Infinity ? 0 : mob.exp * t / s.casts, targets: t };
     }).sort((a, b) => b.expPerCast - a.expPerCast);
     const best = options[0] || { key: null, casts: NaN, avgCast: 0, expPerCast: 0 };
-    const runner = options[1] || null;
-    return { ...mob, bestSkill: best.key, casts: best.casts, avgCast: best.avgCast,
+    // Skills within 1% of the best EXP/cast count as a tie ("Either").
+    const tied = options.filter(o => best.expPerCast > 0 && best.expPerCast - o.expPerCast <= best.expPerCast * 0.01);
+    const runner = options.find(o => !tied.includes(o)) || null;
+    return { ...mob, bestSkill: best.key, tied: tied.length > 1 ? tied.map(o => o.key) : null,
+      casts: best.casts, avgCast: best.avgCast,
       expPerCast: best.expPerCast, bestTargets: best.targets, runnerOpt: runner,
       runner: runner ? runner.expPerCast : 0, options };
   });
@@ -460,7 +465,7 @@ function render() {
   const k = state.sortKey, dir = state.sortDir;
   rows.sort((a, b) => {
     let va = a[k], vb = b[k];
-    if (k === 'bestSkill') { va = SKILLS[va]?.name || ''; vb = SKILLS[vb]?.name || ''; }
+    if (k === 'bestSkill') { va = a.tied ? 'Either' : SKILLS[va]?.name || ''; vb = b.tied ? 'Either' : SKILLS[vb]?.name || ''; }
     if (typeof va === 'string') return dir * va.localeCompare(vb);
     return dir * ((va ?? 0) - (vb ?? 0));
   });
@@ -474,7 +479,8 @@ function render() {
       <td class="num">${r.mdef}</td>
       <td class="num">${fmt(r.exp)}</td>
       <td>${tags(r)}</td>
-      <td>${r.bestSkill ? `<span class="skill ${r.bestSkill}">${SKILLS[r.bestSkill].name}${r.bestTargets > 1 ? ' ×' + r.bestTargets : ''}</span>` : '—'}</td>
+      <td>${r.tied ? `<span class="skill either" title="אותו EXP להטלה (הפרש עד 1%)">Either</span> <span class="alt">${r.tied.map(k => SKILLS[k].name).join(' / ')}</span>`
+        : r.bestSkill ? `<span class="skill ${r.bestSkill}">${SKILLS[r.bestSkill].name}${r.bestTargets > 1 ? ' ×' + r.bestTargets : ''}</span>` : '—'}</td>
       <td class="num">${fmt(r.avgCast)}</td>
       <td class="num">${fmt(r.casts, 2)}</td>
       <td class="num"><span class="exp">${fmt(r.expPerCast, 1)}</span><div class="bar" style="width:${(r.expPerCast / maxExp * 100).toFixed(1)}%"></div></td>
@@ -588,7 +594,7 @@ function exportData() {
     formulas: FORMULAS,
     results: results.map(r => ({
       monster: r.name, level: r.lvl, hp: r.hp, mdef: r.mdef, exp: r.exp, attributes: r.attrs, boss: r.boss,
-      bestSkill: r.bestSkill ? SKILLS[r.bestSkill].name : null,
+      bestSkill: r.tied ? 'Either: ' + r.tied.map(k => SKILLS[k].name).join(' / ') : r.bestSkill ? SKILLS[r.bestSkill].name : null,
       avgDamagePerCast: Math.round(r.avgCast), castsToKill: +r.casts.toFixed(2), expPerCast: +r.expPerCast.toFixed(2),
       allSkills: r.options.map(o => ({ skill: SKILLS[o.key].name, castsToKill: +o.casts.toFixed(2), expPerCast: +o.expPerCast.toFixed(2) })),
     })).sort((a, b) => b.expPerCast - a.expPerCast),
