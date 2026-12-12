@@ -288,7 +288,7 @@ const DEFAULT_PROFILES = {
     skillLv: { energy_bolt: 2, magic_claw: 20, cold_beam: 30, thunder_bolt: 1 } },
   // Shoshi20: Magic 198 (+18) = floor(190/2) + 85 + 18 (Meditation from a party member).
   cleric: { level: 40, int: 190, matk: 85, buffOn: true, buffMatk: 18, critRate: 7, critDmg: 21,
-    skillLv: { energy_bolt: 1, magic_claw: 20, holy_arrow: 10 } },
+    skillLv: { energy_bolt: 1, magic_claw: 20, holy_arrow: 28 } },
 };
 const DEFAULTS = {
   cls: 'il_wizard', ...structuredClone(DEFAULT_PROFILES.il_wizard), profiles: structuredClone(DEFAULT_PROFILES),
@@ -296,8 +296,8 @@ const DEFAULTS = {
   mobsCsv: DEFAULT_MOBS_CSV, sortKey: 'expPerCast', sortDir: -1,
 };
 
-// v4: per-class characters.
-const STORE_KEY = 'msc-mage-calc-v4';
+// v5: per-class characters; Cleric Holy Arrow Lv28.
+const STORE_KEY = 'msc-mage-calc-v5';
 
 // Copy the active character into its class profile, or load a profile into the active fields.
 function storeProfile() { state.profiles[state.cls] = structuredClone(Object.fromEntries(PLAYER_KEYS.map(k => [k, state[k]]))); }
