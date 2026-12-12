@@ -92,8 +92,8 @@
     <div class="row"><label for="int">INT כולל<span class="hint">כולל ציוד</span></label><input type="number" id="int" min="0"></div>
     <div class="row"><label for="matk">Magic Attack מציוד<span class="hint">ציוד + מגילות</span></label><input type="number" id="matk" min="0"></div>
     <div class="row"><label for="buffOn"><input type="checkbox" id="buffOn"> באף MATK פעיל<span class="hint" id="buffName">Meditation</span></label><input type="number" id="buffMatk" min="0"></div>
-    <div class="row"><label for="critRate">סיכוי קריטי %</label><input type="number" id="critRate" min="0" max="100" step="0.1"></div>
-    <div class="row"><label for="critDmg">בונוס נזק קריטי %<span class="hint">126% בחלון = 26</span></label><input type="number" id="critDmg" min="0" step="0.1"></div>
+    <div class="row"><label for="critRate">סיכוי קריטי %</label><input type="number" id="critRate" min="0" max="100" step="1"></div>
+    <div class="row"><label for="critDmg">בונוס נזק קריטי %<span class="hint">126% בחלון = 26</span></label><input type="number" id="critDmg" min="0" step="1"></div>
     <div class="derived" id="derived"></div>
   </fieldset>
 
@@ -127,6 +127,7 @@
   <div class="toolbar">
     <input type="search" id="search" placeholder="חיפוש מפלצת...">
     <label>רמה <input type="number" id="minLv" style="width:60px"> – <input type="number" id="maxLv" style="width:60px"></label>
+    <label style="display:flex;align-items:center;gap:6px">HP מינימלי <input type="range" id="minHp" min="0" step="50" style="width:160px;direction:ltr"> <span id="minHpVal" style="min-width:48px;direction:ltr;color:var(--text)"></span></label>
     <span class="status" id="runStatus"></span>
   </div>
   <div class="tablewrap">
@@ -142,7 +143,6 @@
         <th data-key="avgCast">Avg dmg / cast</th>
         <th data-key="casts">Casts to kill</th>
         <th data-key="expPerCast">EXP / cast</th>
-        <th data-key="runner">Runner-up</th>
       </tr></thead>
       <tbody></tbody>
     </table>
@@ -281,15 +281,15 @@ Fairy 3,29,593,500,54,Holy strong; Lightning strong; Poison weak
 Fairy 4,29,593,500,54,Holy strong; Lightning strong; Poison weak`;
 
 const DEFAULTS = {
-  cls: 'il_wizard', level: 46, int: 227, matk: 90, buffOn: true, buffMatk: 25,
+  cls: 'il_wizard', level: 46, int: 227, matk: 90, buffOn: true, buffMatk: 21,
   critRate: 7, critDmg: 26,
   skillLv: { energy_bolt: 2, magic_claw: 20, cold_beam: 30, thunder_bolt: 1, holy_arrow: 0 },
-  sims: 4000, aoeTargets: 1, showBosses: false, minLv: '', maxLv: '',
+  sims: 4000, aoeTargets: 1, showBosses: false, minLv: '', maxLv: '', minHp: 0,
   mobsCsv: DEFAULT_MOBS_CSV, sortKey: 'expPerCast', sortDir: -1,
 };
 
-// v2: new default skill levels after the 2nd-job SP reset.
-const STORE_KEY = 'msc-mage-calc-v2';
+// v3: Meditation Lv14 (+21 MATK) default.
+const STORE_KEY = 'msc-mage-calc-v3';
 
 const FORMULAS = [
   'MagicTotal = floor(INT / 2) + EquipMATK + BuffMATK',
@@ -460,7 +460,13 @@ function render() {
   const q = $('search').value.trim().toLowerCase();
   const minLv = state.minLv === '' ? -Infinity : +state.minLv;
   const maxLv = state.maxLv === '' ? Infinity : +state.maxLv;
-  let rows = results.filter(r => (state.showBosses || !r.boss)
+  // HP slider range follows the monsters that can be shown.
+  const slider = $('minHp');
+  const pool = results.filter(r => state.showBosses || !r.boss);
+  slider.max = Math.ceil(Math.max(0, ...pool.map(r => r.hp)) / 50) * 50;
+  slider.value = state.minHp || 0;
+  $('minHpVal').textContent = (state.minHp || 0).toLocaleString('en-US');
+  let rows = pool.filter(r => r.hp >= (state.minHp || 0)
     && r.lvl >= minLv && r.lvl <= maxLv && (!q || r.name.toLowerCase().includes(q)));
   const k = state.sortKey, dir = state.sortDir;
   rows.sort((a, b) => {
@@ -479,12 +485,11 @@ function render() {
       <td class="num">${r.mdef}</td>
       <td class="num">${fmt(r.exp)}</td>
       <td>${tags(r)}</td>
-      <td>${r.tied ? `<span class="skill either" title="אותו EXP להטלה (הפרש עד 1%)">Either</span> <span class="alt">${r.tied.map(k => SKILLS[k].name).join(' / ')}</span>`
+      <td title="${esc(skillTooltip(r, fmt))}">${r.tied ? `<span class="skill either">Either</span>`
         : r.bestSkill ? `<span class="skill ${r.bestSkill}">${SKILLS[r.bestSkill].name}${r.bestTargets > 1 ? ' ×' + r.bestTargets : ''}</span>` : '—'}</td>
       <td class="num">${fmt(r.avgCast)}</td>
       <td class="num">${fmt(r.casts, 2)}</td>
       <td class="num"><span class="exp">${fmt(r.expPerCast, 1)}</span><div class="bar" style="width:${(r.expPerCast / maxExp * 100).toFixed(1)}%"></div></td>
-      <td class="alt">${r.runnerOpt ? `${SKILLS[r.runnerOpt.key].name} ${fmt(r.runnerOpt.expPerCast, 1)}` : '—'}</td>
     </tr>`).join('');
   document.querySelectorAll('th').forEach(th => {
     const on = th.dataset.key === k;
@@ -492,6 +497,16 @@ function render() {
     th.querySelector('.arrow')?.remove();
     if (on) th.insertAdjacentHTML('beforeend', `<span class="arrow">${dir < 0 ? '▼' : '▲'}</span>`);
   });
+}
+
+// Hover text for the best-skill cell: every skill's EXP/cast, tied ones marked.
+function skillTooltip(r, fmt) {
+  const head = r.tied ? 'Either – אותו EXP להטלה (הפרש עד 1%):' : 'EXP להטלה לפי סקיל:';
+  const lines = r.options.map(o => {
+    const mark = r.tied ? (r.tied.includes(o.key) ? '✓ ' : '   ') : (o.key === r.bestSkill ? '★ ' : '   ');
+    return `${mark}${SKILLS[o.key].name}${o.targets > 1 ? ' ×' + o.targets : ''}: ${fmt(o.expPerCast, 1)} (${fmt(o.casts, 2)} הטלות)`;
+  });
+  return [head, ...lines].join('\n');
 }
 
 function tags(r) {
@@ -551,6 +566,8 @@ function wire() {
   $('cls').addEventListener('change', e => { state.cls = e.target.value; state.buffOn = !CLASSES[state.cls].noBuff; buildInputs(); fillInputs(); wireSkills(); scheduleRun(); });
   $('mobsCsv').addEventListener('input', e => { state.mobsCsv = e.target.value; scheduleRun(); });
   ['minLv', 'maxLv'].forEach(f => $(f).addEventListener('input', e => { state[f] = e.target.value; saveState(); render(); }));
+  $('minHp').addEventListener('input', e => { state.minHp = +e.target.value; render(); });
+  $('minHp').addEventListener('change', saveState);
   $('search').addEventListener('input', render);
   document.querySelectorAll('th').forEach(th => th.addEventListener('click', () => {
     const k = th.dataset.key;
