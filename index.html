@@ -178,8 +178,8 @@ const SKILLS = {
 
 // Holy Arrow: only levels 1, 5, 10, 15, 20, 25, 30 are known.
 // Attack follows +2 per level (110 at Lv1 ... 158 at Lv25) and 170 at Lv30.
-// MP is interpolated between the known levels. Mastery is assumed to follow
-// the same pattern as the other spells (Lv1-5: 1, then +1 every 3 levels, 10 at Lv30).
+// MP is interpolated between the known levels. Mastery uses the known levels;
+// in between it follows the Cold Beam pattern (+1 every 3 levels), which fits all of them.
 SKILLS.holy_arrow = { name: 'Holy Arrow', element: 'holy', hits: 1, targets: 1, estimated: true,
   table: (() => {
     const mpKnown = { 1: 14, 5: 15, 10: 17, 15: 19, 20: 22, 25: 24, 30: 28 };
@@ -189,7 +189,8 @@ SKILLS.holy_arrow = { name: 'Holy Arrow', element: 'holy', hits: 1, targets: 1, 
       const a = pts.filter(p => p <= lv).pop(), b = pts.find(p => p >= lv);
       const mp = a === b ? mpKnown[a] : Math.round(mpKnown[a] + (mpKnown[b] - mpKnown[a]) * (lv - a) / (b - a));
       const atk = lv === 30 ? 170 : 108 + 2 * lv;
-      const mastery = lv <= 5 ? 1 : 1 + Math.floor((lv - 3) / 3);
+      const masteryKnown = { 1: 1, 5: 2, 10: 3, 15: 5, 20: 6, 25: 8, 30: 10 };
+      const mastery = masteryKnown[lv] ?? (lv < 5 ? 1 : 1 + Math.floor((lv - 3) / 3));
       rows.push([mp, atk, mastery]);
     }
     return rows;
