@@ -30,7 +30,14 @@
   @media (max-width: 900px) { aside { position: static; max-height: none; } }
   fieldset { border: 1px solid var(--line); border-radius: 8px; margin: 0 0 12px; padding: 10px 12px; }
   legend { color: var(--accent); padding: 0 6px; font-weight: 600; }
-  .row { display: grid; grid-template-columns: 1fr 96px; align-items: center; gap: 8px; margin: 6px 0; }
+  .row { display: grid; grid-template-columns: 1fr 130px; align-items: center; gap: 8px; margin: 6px 0; }
+  .stepper { display: inline-flex; direction: ltr; align-items: stretch; width: 100%; }
+  .stepper input { flex: 1; min-width: 0; border-radius: 0; text-align: center; -moz-appearance: textfield; }
+  .stepper input::-webkit-outer-spin-button, .stepper input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  .stepper button { padding: 0 8px; border-radius: 0; line-height: 1; }
+  .stepper button:first-child { border-radius: 6px 0 0 6px; }
+  .stepper button:last-child { border-radius: 0 6px 6px 0; }
+  .toolbar .stepper { width: auto; }
   .row label { color: var(--text); }
   .row .hint { display: block; color: var(--muted); font-size: 12px; }
   input[type=number], select { width: 100%; background: var(--bg); border: 1px solid var(--line);
@@ -284,7 +291,7 @@ Fairy 4,29,593,500,54,Holy strong; Lightning strong; Poison weak`;
 // Each class keeps its own character (level, stats, buff, skills).
 const PLAYER_KEYS = ['level', 'int', 'matk', 'buffOn', 'buffMatk', 'critRate', 'critDmg', 'skillLv'];
 const DEFAULT_PROFILES = {
-  il_wizard: { level: 46, int: 227, matk: 90, buffOn: true, buffMatk: 21, critRate: 7, critDmg: 26,
+  il_wizard: { level: 46, int: 227, matk: 90, buffOn: true, buffMatk: 18, critRate: 7, critDmg: 26,
     skillLv: { energy_bolt: 2, magic_claw: 20, cold_beam: 30, thunder_bolt: 1 } },
   // Shoshi20: Magic 198 (+18) = floor(190/2) + 85 + 18 (Meditation from a party member).
   cleric: { level: 40, int: 190, matk: 85, buffOn: true, buffMatk: 18, critRate: 7, critDmg: 21,
@@ -296,8 +303,8 @@ const DEFAULTS = {
   mobsCsv: DEFAULT_MOBS_CSV, sortKey: 'expPerCast', sortDir: -1,
 };
 
-// v5: per-class characters; Cleric Holy Arrow Lv28.
-const STORE_KEY = 'msc-mage-calc-v5';
+// v6: Meditation +18 default.
+const STORE_KEY = 'msc-mage-calc-v6';
 
 // Copy the active character into its class profile, or load a profile into the active fields.
 function storeProfile() { state.profiles[state.cls] = structuredClone(Object.fromEntries(PLAYER_KEYS.map(k => [k, state[k]]))); }
@@ -566,6 +573,29 @@ function buildInputs() {
   $('skillInputs').innerHTML = cls.skills.map(k => `
     <div class="row"><label for="sk_${k}">${SKILLS[k].name}<span class="hint">מקס' ${SKILLS[k].table.length}${SKILLS[k].estimated ? ' · חלק מהערכים משוערים' : ''}</span></label>
     <input type="number" id="sk_${k}" min="0" max="${SKILLS[k].table.length}" data-skill="${k}"></div>`).join('');
+  addSteppers();
+}
+
+// Wrap every number box with − (left) and + (right) buttons.
+function addSteppers() {
+  document.querySelectorAll('input[type=number]').forEach(input => {
+    if (input.parentElement.classList.contains('stepper')) return;
+    const wrap = document.createElement('span');
+    wrap.className = 'stepper';
+    input.replaceWith(wrap);
+    const mk = (txt, dir) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.textContent = txt; b.tabIndex = -1;
+      b.setAttribute('aria-label', dir > 0 ? 'הוסף' : 'הפחת');
+      b.addEventListener('click', () => {
+        if (input.value === '') input.value = input.min || 0;
+        else if (dir > 0) input.stepUp(); else input.stepDown();
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      return b;
+    };
+    wrap.append(mk('−', -1), input, mk('+', 1));
+  });
 }
 
 const FIELDS = ['level', 'int', 'matk', 'buffMatk', 'critRate', 'critDmg', 'sims', 'aoeTargets'];
