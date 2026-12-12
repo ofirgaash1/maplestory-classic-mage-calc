@@ -176,20 +176,20 @@ const SKILLS = {
     table: [[20,50,1],[20,51,1],[22,52,1],[22,53,1],[22,54,1],[24,55,2],[24,56,2],[24,57,2],[26,58,3],[26,59,3],[26,60,3],[28,61,4],[28,62,4],[28,63,4],[30,64,5],[30,65,5],[30,66,5],[32,67,6],[32,68,6],[32,69,6],[34,70,7],[34,71,7],[34,72,7],[36,73,8],[36,74,8],[36,75,8],[38,76,9],[38,77,9],[38,78,9],[40,80,10]] },
 };
 
-// Holy Arrow: only levels 1, 5, 10, 15, 20, 25, 30 are known.
+// Holy Arrow: levels 1-6, 10, 15, 20, 25, 30 are known.
 // Attack follows +2 per level (110 at Lv1 ... 158 at Lv25) and 170 at Lv30.
 // MP is interpolated between the known levels. Mastery uses the known levels;
 // in between it follows the Cold Beam pattern (+1 every 3 levels), which fits all of them.
 SKILLS.holy_arrow = { name: 'Holy Arrow', element: 'holy', hits: 1, targets: 1, estimated: true,
   table: (() => {
-    const mpKnown = { 1: 14, 5: 15, 10: 17, 15: 19, 20: 22, 25: 24, 30: 28 };
+    const mpKnown = { 1: 14, 2: 14, 3: 14, 4: 15, 5: 15, 6: 15, 10: 17, 15: 19, 20: 22, 25: 24, 30: 28 };
     const pts = Object.keys(mpKnown).map(Number);
     const rows = [];
     for (let lv = 1; lv <= 30; lv++) {
       const a = pts.filter(p => p <= lv).pop(), b = pts.find(p => p >= lv);
       const mp = a === b ? mpKnown[a] : Math.round(mpKnown[a] + (mpKnown[b] - mpKnown[a]) * (lv - a) / (b - a));
       const atk = lv === 30 ? 170 : 108 + 2 * lv;
-      const masteryKnown = { 1: 1, 5: 2, 10: 3, 15: 5, 20: 6, 25: 8, 30: 10 };
+      const masteryKnown = { 1: 1, 2: 1, 3: 1, 4: 1, 5: 2, 6: 2, 10: 3, 15: 5, 20: 6, 25: 8, 30: 10 };
       const mastery = masteryKnown[lv] ?? (lv < 5 ? 1 : 1 + Math.floor((lv - 3) / 3));
       rows.push([mp, atk, mastery]);
     }
@@ -200,7 +200,7 @@ SKILLS.holy_arrow = { name: 'Holy Arrow', element: 'holy', hits: 1, targets: 1, 
 const CLASSES = {
   il_wizard: { name: 'Wizard (Ice/Lightning)', buffName: 'Meditation',
     skills: ['energy_bolt', 'magic_claw', 'cold_beam', 'thunder_bolt'] },
-  cleric: { name: 'Cleric', buffName: 'לקלריק אין באף MATK', noBuff: true,
+  cleric: { name: 'Cleric', buffName: 'Meditation מחבר לקבוצה',
     skills: ['energy_bolt', 'magic_claw', 'holy_arrow'] },
 };
 
@@ -281,16 +281,27 @@ Fairy 2,29,593,500,54,Holy strong; Lightning strong; Poison weak
 Fairy 3,29,593,500,54,Holy strong; Lightning strong; Poison weak
 Fairy 4,29,593,500,54,Holy strong; Lightning strong; Poison weak`;
 
+// Each class keeps its own character (level, stats, buff, skills).
+const PLAYER_KEYS = ['level', 'int', 'matk', 'buffOn', 'buffMatk', 'critRate', 'critDmg', 'skillLv'];
+const DEFAULT_PROFILES = {
+  il_wizard: { level: 46, int: 227, matk: 90, buffOn: true, buffMatk: 21, critRate: 7, critDmg: 26,
+    skillLv: { energy_bolt: 2, magic_claw: 20, cold_beam: 30, thunder_bolt: 1 } },
+  // Shoshi20: Magic 198 (+18) = floor(190/2) + 85 + 18 (Meditation from a party member).
+  cleric: { level: 40, int: 190, matk: 85, buffOn: true, buffMatk: 18, critRate: 7, critDmg: 21,
+    skillLv: { energy_bolt: 1, magic_claw: 20, holy_arrow: 10 } },
+};
 const DEFAULTS = {
-  cls: 'il_wizard', level: 46, int: 227, matk: 90, buffOn: true, buffMatk: 21,
-  critRate: 7, critDmg: 26,
-  skillLv: { energy_bolt: 2, magic_claw: 20, cold_beam: 30, thunder_bolt: 1, holy_arrow: 0 },
+  cls: 'il_wizard', ...structuredClone(DEFAULT_PROFILES.il_wizard), profiles: structuredClone(DEFAULT_PROFILES),
   sims: 4000, aoeTargets: 1, showBosses: false, minLv: '', maxLv: '', minHp: 0,
   mobsCsv: DEFAULT_MOBS_CSV, sortKey: 'expPerCast', sortDir: -1,
 };
 
-// v3: Meditation Lv14 (+21 MATK) default.
-const STORE_KEY = 'msc-mage-calc-v3';
+// v4: per-class characters.
+const STORE_KEY = 'msc-mage-calc-v4';
+
+// Copy the active character into its class profile, or load a profile into the active fields.
+function storeProfile() { state.profiles[state.cls] = structuredClone(Object.fromEntries(PLAYER_KEYS.map(k => [k, state[k]]))); }
+function loadProfile(cls) { Object.assign(state, structuredClone(state.profiles[cls] || DEFAULT_PROFILES[cls])); state.cls = cls; }
 
 const FORMULAS = [
   'MagicTotal = floor(INT / 2) + EquipMATK + BuffMATK',
@@ -315,14 +326,21 @@ function loadState() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
     if (saved && typeof saved === 'object') {
-      return { ...structuredClone(DEFAULTS), ...saved,
-        skillLv: { ...DEFAULTS.skillLv, ...(saved.skillLv || {}) } };
+      const profiles = structuredClone(DEFAULT_PROFILES);
+      for (const [c, p] of Object.entries(saved.profiles || {})) {
+        if (profiles[c]) profiles[c] = { ...profiles[c], ...p, skillLv: { ...profiles[c].skillLv, ...(p.skillLv || {}) } };
+      }
+      const s = { ...structuredClone(DEFAULTS), ...saved, profiles };
+      if (!CLASSES[s.cls]) s.cls = DEFAULTS.cls;
+      Object.assign(s, structuredClone(profiles[s.cls]));
+      return s;
     }
   } catch (e) { /* ignore broken storage */ }
   return structuredClone(DEFAULTS);
 }
 
 function saveState() {
+  storeProfile();
   try {
     localStorage.setItem(STORE_KEY, JSON.stringify(state));
     $('saveStatus').textContent = 'נשמר בדפדפן ✓';
@@ -572,7 +590,7 @@ function wire() {
   FIELDS.forEach(f => $(f).addEventListener('input', e => { state[f] = e.target.value === '' ? 0 : +e.target.value; scheduleRun(); }));
   $('buffOn').addEventListener('change', e => { state.buffOn = e.target.checked; scheduleRun(); });
   $('showBosses').addEventListener('change', e => { state.showBosses = e.target.checked; saveState(); render(); });
-  $('cls').addEventListener('change', e => { state.cls = e.target.value; state.buffOn = !CLASSES[state.cls].noBuff; buildInputs(); fillInputs(); wireSkills(); scheduleRun(); });
+  $('cls').addEventListener('change', e => { storeProfile(); loadProfile(e.target.value); buildInputs(); fillInputs(); wireSkills(); scheduleRun(); });
   $('mobsCsv').addEventListener('input', e => { state.mobsCsv = e.target.value; scheduleRun(); });
   ['minLv', 'maxLv'].forEach(f => $(f).addEventListener('input', e => { state[f] = e.target.value; saveState(); render(); }));
   $('minHp').addEventListener('input', e => { state.minHp = +e.target.value; render(); });
