@@ -509,11 +509,19 @@ function skillTooltip(r, fmt) {
   return [head, ...lines].join('\n');
 }
 
+// Only show the elements the current class's skills use; the rest are in the hover text.
 function tags(r) {
+  const relevant = new Set(CLASSES[state.cls].skills.map(k => SKILLS[k].element).filter(Boolean));
+  const label = (el, kind) => `${el[0].toUpperCase() + el.slice(1)} ${kind}`;
+  const all = Object.entries(r.elems);
+  const hidden = all.filter(([el]) => !relevant.has(el));
+  const title = all.length ? 'כל האלמנטים:\n' + all.map(([el, kind]) => label(el, kind)).join('\n') : '';
   let out = r.boss ? '<span class="tag boss">BOSS</span>' : '';
-  for (const [el, kind] of Object.entries(r.elems)) {
-    out += `<span class="tag ${kind}">${el[0].toUpperCase() + el.slice(1)} ${kind}</span>`;
+  for (const [el, kind] of all) {
+    if (relevant.has(el)) out += `<span class="tag ${kind}">${label(el, kind)}</span>`;
   }
+  if (hidden.length) out += `<span class="tag">+${hidden.length}</span>`;
+  if (title) out = `<span title="${esc(title)}" style="cursor:help">${out}</span>`;
   return out;
 }
 
