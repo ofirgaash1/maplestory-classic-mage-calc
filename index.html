@@ -115,6 +115,8 @@
       <div class="title">מה אם היה לי יותר:</div>
       <div class="row"><label for="whatInt">INT</label><input type="number" id="whatInt"></div>
       <div class="row"><label for="whatMatk">M.ATT</label><input type="number" id="whatMatk"></div>
+      <div class="row"><label for="whatCritRate">סיכוי קריטי %</label><input type="number" id="whatCritRate"></div>
+      <div class="row"><label for="whatCritDmg">נזק קריטי %</label><input type="number" id="whatCritDmg"></div>
     </div>
     <div class="derived" id="derived"></div>
   </fieldset>
@@ -177,8 +179,10 @@
 </main>
 
 <footer>
-  נוסחאות הנזק, טבלאות הסקילים ונתוני המפלצות מבוססים על
-  <a href="https://meowdb.com" target="_blank" rel="noopener">NiaDB (meowdb.com)</a>.
+  מקור: NiaDB – <a href="https://meowdb.com/msclassic/guides/explaining-the-damage-formula" target="_blank" rel="noopener">נוסחת הנזק</a>,
+  <a href="https://meowdb.com/msclassic/monsters" target="_blank" rel="noopener">נתוני המפלצות</a>,
+  סקילים: <a href="https://meowdb.com/msclassic/skills/magician/energy-bolt" target="_blank" rel="noopener">Energy Bolt</a>, <a href="https://meowdb.com/msclassic/skills/magician/magic-claw" target="_blank" rel="noopener">Magic Claw</a>, <a href="https://meowdb.com/msclassic/skills/i-l-wizard/cold-beam" target="_blank" rel="noopener">Cold Beam</a>, <a href="https://meowdb.com/msclassic/skills/i-l-wizard/thunder-bolt" target="_blank" rel="noopener">Thunder Bolt</a>.
+  MapleStory שייך ל-Nexon.
   הנוסחאות לא מאומתות רשמית. הנתונים שלך נשמרים רק בדפדפן הזה.
 </footer>
 
@@ -310,34 +314,38 @@ const POTIONS = {
 };
 
 // Each class keeps its own character (level, stats, buffs, what-if bonus, skills).
-const PLAYER_KEYS = ['level', 'int', 'matk', 'buffOn', 'buffMatk', 'critRate', 'critDmg', 'potion', 'whatInt', 'whatMatk', 'skillLv'];
+const PLAYER_KEYS = ['level', 'int', 'matk', 'buffOn', 'buffMatk', 'critRate', 'critDmg', 'potion', 'whatInt', 'whatMatk', 'whatCritRate', 'whatCritDmg', 'skillLv'];
 const DEFAULT_PROFILES = {
-  il_wizard: { level: 47, int: 232, matk: 90, buffOn: true, buffMatk: 21, critRate: 7, critDmg: 26, potion: '', whatInt: 0, whatMatk: 0,
+  il_wizard: { level: 47, int: 232, matk: 90, buffOn: true, buffMatk: 21, critRate: 7, critDmg: 26, potion: '', whatInt: 0, whatMatk: 0, whatCritRate: 0, whatCritDmg: 0,
     skillLv: { energy_bolt: 2, magic_claw: 20, cold_beam: 30, thunder_bolt: 1 } },
   // Shoshi20: Magic 198 (+18) = floor(190/2) + 85 + 18. The wizard's Meditation has since gone from +18 to +21.
-  cleric: { level: 40, int: 190, matk: 85, buffOn: true, buffMatk: 21, critRate: 7, critDmg: 21, potion: '', whatInt: 0, whatMatk: 0,
+  cleric: { level: 40, int: 190, matk: 85, buffOn: true, buffMatk: 21, critRate: 7, critDmg: 21, potion: '', whatInt: 0, whatMatk: 0, whatCritRate: 0, whatCritDmg: 0,
     skillLv: { energy_bolt: 1, magic_claw: 20, holy_arrow: 28 } },
 };
 const DEFAULTS = {
   cls: 'il_wizard', ...structuredClone(DEFAULT_PROFILES.il_wizard), profiles: structuredClone(DEFAULT_PROFILES),
-  sims: 4000, aoeTargets: 1, showBosses: false, minLv: '', maxLv: '', minHp: 0,
+  sims: 1000, aoeTargets: 1, showBosses: false, minLv: '', maxLv: '', minHp: 0,
   mobsCsv: DEFAULT_MOBS_CSV, sortKey: 'expPerCast', sortDir: -1,
 };
 
-const STORE_KEY = 'msc-mage-calc-v7';
-// Previous version: values the user never changed move to the new defaults, edits are kept.
-const OLD_STORE_KEY = 'msc-mage-calc-v6';
-const OLD_DEFAULTS = {
+const STORE_KEY = 'msc-mage-calc-v8';
+// Older versions: values the user never changed move to the new defaults, edits are kept.
+const V6_DEFAULTS = {
   il_wizard: { level: 46, int: 227, matk: 90, buffOn: true, buffMatk: 18, critRate: 7, critDmg: 26 },
   cleric: { level: 40, int: 190, matk: 85, buffOn: true, buffMatk: 18, critRate: 7, critDmg: 21 },
 };
 function readSaved() {
+  const get = v => JSON.parse(localStorage.getItem('msc-mage-calc-' + v) || 'null');
   const cur = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
   if (cur) return cur;
-  const old = JSON.parse(localStorage.getItem(OLD_STORE_KEY) || 'null');
-  for (const [c, p] of Object.entries(old?.profiles || {})) {
-    for (const [k, v] of Object.entries(OLD_DEFAULTS[c] || {})) if (p[k] === v) delete p[k];
+  let old = get('v7');
+  if (!old) {
+    old = get('v6');
+    for (const [c, p] of Object.entries(old?.profiles || {})) {
+      for (const [k, v] of Object.entries(V6_DEFAULTS[c] || {})) if (p[k] === v) delete p[k];
+    }
   }
+  if (old?.sims === 4000) delete old.sims;
   return old;
 }
 
@@ -443,11 +451,13 @@ function totalMatk() {
   return (+state.matk || 0) + (state.buffOn ? (+state.buffMatk || 0) : 0)
     + (POTIONS[state.potion]?.matk || 0) + (+state.whatMatk || 0);
 }
+function totalCritRate() { return Math.max(0, Math.min(100, (+state.critRate || 0) + (+state.whatCritRate || 0))); }
+function totalCritDmg() { return Math.max(0, (+state.critDmg || 0) + (+state.whatCritDmg || 0)); }
 function magicTotal() { return Math.max(0, Math.floor(totalInt() / 2) + totalMatk()); }
 
 // Exact average damage of one cast before monster modifiers, crits included.
 // INT adds half a Magic point each, so the gain per INT uses INT / 2 without rounding.
-function avgCastRaw(key, { int = totalInt(), matk = totalMatk(), rate = +state.critRate || 0, dmg = +state.critDmg || 0, smooth = false } = {}) {
+function avgCastRaw(key, { int = totalInt(), matk = totalMatk(), rate = totalCritRate(), dmg = totalCritDmg(), smooth = false } = {}) {
   const row = skillRow(key);
   if (!row) return 0;
   const m = (row.mastery / 10 + 0.1) * 0.7;
@@ -462,7 +472,7 @@ function mainSkill() {
 }
 
 function statGains(key) {
-  const base = { int: totalInt(), matk: totalMatk(), rate: +state.critRate || 0, dmg: +state.critDmg || 0, smooth: true };
+  const base = { int: totalInt(), matk: totalMatk(), rate: totalCritRate(), dmg: totalCritDmg(), smooth: true };
   const now = avgCastRaw(key, base);
   const gain = k => avgCastRaw(key, { ...base, [k]: base[k] + 1 }) - now;
   return { int: gain('int'), matk: gain('matk'), critDmg: gain('dmg'), critRate: gain('rate') };
@@ -489,7 +499,7 @@ function rawRange(key) {
 function simulate(mob, key, range, n) {
   const sk = SKILLS[key];
   const mult = (100 / (mob.mdef + 100)) * elemMult(mob, sk.element) * levelScale(mob.lvl, state.level);
-  const c = (+state.critRate || 0) / 100, d = (+state.critDmg || 0) / 100;
+  const c = totalCritRate() / 100, d = totalCritDmg() / 100;
   const lo = range.min * mult, span = (range.max - range.min) * mult;
   const avgHit = (lo + span / 2) * (1 + c * d);
   const avgCast = avgHit * sk.hits;
@@ -623,9 +633,10 @@ function renderDerived() {
   if (state.whatMatk) parts.push(state.whatMatk);
   let text = `Magic = ${parts.join(' + ').replace(/\+ -/g, '- ')} = ${MT}`;
   const main = mainSkill();
-  if (main && (state.whatInt || state.whatMatk)) {
+  if (main && (state.whatInt || state.whatMatk || state.whatCritRate || state.whatCritDmg)) {
     const now = avgCastRaw(main);
-    const before = avgCastRaw(main, { int: +state.int || 0, matk: totalMatk() - (+state.whatMatk || 0) });
+    const before = avgCastRaw(main, { int: +state.int || 0, matk: totalMatk() - (+state.whatMatk || 0),
+      rate: +state.critRate || 0, dmg: +state.critDmg || 0 });
     const pct = before ? (now / before - 1) * 100 : 0;
     text += `\n${SKILLS[main].name} avg: ${before.toFixed(0)} → ${now.toFixed(0)} (${pct >= 0 ? '+' : ''}${pct.toFixed(1)}%)`;
   }
@@ -683,7 +694,7 @@ function addSteppers() {
   });
 }
 
-const FIELDS = ['level', 'int', 'matk', 'buffMatk', 'critRate', 'critDmg', 'whatInt', 'whatMatk', 'sims', 'aoeTargets'];
+const FIELDS = ['level', 'int', 'matk', 'buffMatk', 'critRate', 'critDmg', 'whatInt', 'whatMatk', 'whatCritRate', 'whatCritDmg', 'sims', 'aoeTargets'];
 
 function fillInputs() {
   $('cls').value = state.cls;
@@ -749,7 +760,7 @@ function exportData() {
       class: cls.name, level: state.level, totalINT: state.int, equipMATK: state.matk,
       meditation: { active: state.buffOn, matk: state.buffMatk },
       potion: POTIONS[state.potion] || null,
-      whatIf: { extraINT: state.whatInt, extraMATK: state.whatMatk },
+      whatIf: { extraINT: state.whatInt, extraMATK: state.whatMatk, extraCritRatePct: state.whatCritRate, extraCritDamagePct: state.whatCritDmg },
       magicTotal: magicTotal(), critRatePct: state.critRate, critDamageBonusPct: state.critDmg,
       skills: Object.fromEntries(cls.skills.map(k => {
         const r = rawRange(k);
