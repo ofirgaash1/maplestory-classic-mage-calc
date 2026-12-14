@@ -56,7 +56,7 @@
     padding: 4px 8px; color: var(--text); min-width: 180px; }
   .tablewrap { overflow: auto; direction: ltr; }
   table { width: 100%; border-collapse: collapse; direction: ltr; }
-  th, td { padding: 7px 8px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+  th, td { padding: 7px 5px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
   th { position: sticky; top: 0; background: var(--panel2); color: var(--muted); font-weight: 600;
     cursor: pointer; user-select: none; font-size: 13px; }
   th.sorted { color: var(--accent2); }
@@ -83,6 +83,9 @@
   .potion .amt { width: 98px; text-align: center; color: var(--muted); direction: ltr; }
   .whatif { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 8px; }
   .whatif .title { color: var(--accent2); font-weight: 600; }
+  td.mob { padding-top: 3px; padding-bottom: 3px; }
+  .pic { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; margin-right: 6px; vertical-align: middle; }
+  .pic img { max-width: 32px; max-height: 32px; }
   footer { color: var(--muted); font-size: 12px; padding: 4px 20px 20px; }
   footer a { color: var(--accent2); }
   .status { color: var(--muted); font-size: 12px; }
@@ -182,7 +185,7 @@
   מקור: NiaDB – <a href="https://meowdb.com/msclassic/guides/explaining-the-damage-formula" target="_blank" rel="noopener">נוסחת הנזק</a>,
   <a href="https://meowdb.com/msclassic/monsters" target="_blank" rel="noopener">נתוני המפלצות</a>,
   סקילים: <a href="https://meowdb.com/msclassic/skills/magician/energy-bolt" target="_blank" rel="noopener">Energy Bolt</a>, <a href="https://meowdb.com/msclassic/skills/magician/magic-claw" target="_blank" rel="noopener">Magic Claw</a>, <a href="https://meowdb.com/msclassic/skills/i-l-wizard/cold-beam" target="_blank" rel="noopener">Cold Beam</a>, <a href="https://meowdb.com/msclassic/skills/i-l-wizard/thunder-bolt" target="_blank" rel="noopener">Thunder Bolt</a>.
-  MapleStory שייך ל-Nexon.
+  MapleStory ותמונות המפלצות שייכים ל-Nexon. זה אתר מעריצים לא רשמי.
   הנוסחאות לא מאומתות רשמית. הנתונים שלך נשמרים רק בדפדפן הזה.
 </footer>
 
@@ -368,6 +371,9 @@ const FORMULAS = [
   'Casts to kill = average over N simulated kills (Magic Claw = 2 hits per cast)',
   'EXP per cast = EXP / casts to kill (x targets for Thunder Bolt when AoE targets > 1)',
 ];
+
+// Monster image files: img/<file>
+const MOB_IMG = { 'Snail': '2.gif', 'Blue Snail': '3.gif', 'Shroom': '4.gif', 'Stump': '6.gif', 'Pig': '8.gif', 'Orange Mushroom': '9.gif', 'Ribbon Pig': '10.gif', 'Dark Stump': '11.gif', 'Axe Stump': '15.gif', 'Horny Mushroom': '19.gif', 'Dark Axe Stump': '20.gif', 'Ligator': '29.gif', 'Fire Boar': '30.gif', 'Jr. Wraith': '32.gif', 'Tortie': '41.gif', 'Wraith': '43.gif', 'Croco': '46.gif', 'Wild Kargo': '51.gif', 'Rocky Mask': '64.png', 'Slime': '7.gif', 'Jr. Necki': '18.gif', 'Stone Golem': '48.gif', 'Tauromacis': '52.gif', 'Glowshroom': '54.png', 'Rotten Mushroom': '62.png', 'Bubbling': '14.gif', 'Blue Mushroom': '16.gif', 'Wild Boar': '22.gif', 'Curse Eye': '31.gif', 'Lorang': '36.gif', 'Clang': '44.gif', 'Raffle': '55.png', 'Aqumander': '57.png', 'Rafflesia': '59.png', 'Myewood': '61.png', 'Sporewood': '63.png', 'Rotten Mushmom': '700003.png', 'Mano': '700004.gif', 'Shade': '700006.png', 'Stumpy': '700007.png', 'King Clang': '700009.png', 'Red Snail': '5.gif', 'Octopus': '12.gif', 'Stirge': '17.png', 'Ghost Stump': '39.png', 'Copper Drake': '40.gif', 'Drake': '45.gif', 'Red Drake': '50.gif', 'Golden Stirge': '56.png', 'Skeledog': '65.png', 'Mummydog': '66.png', 'Skeleton Soldier': '67.png', 'Officer Skeleton': '68.png', 'Commander Skeleton': '69.png', 'Mushmom': '700000.gif', 'Jr. Balrog': '700001.gif', 'Green Mushroom': '13.gif', 'Zombie Mushroom': '21.gif', 'Evil Eye': '23.gif', 'Lupin': '35.gif', 'Cold Eye': '37.gif', 'Zombie Lupin': '38.gif', 'Malady': '47.png', 'Echopus': '58.png', 'Duskmander': '60.png', 'Zombie Mushmom': '700002.gif', 'Dark Stone Golem': '49.gif', 'Taurospear': '53.gif', 'Wooden Mask': '42.png', 'Jr. Boogie 1': '33.gif', 'Jr. Boogie 2': '34.gif', 'Iron Hog': '24.gif', 'Fairy 2': '26.gif', 'Fairy 3': '27.gif', 'Fairy 4': '28.gif' };
 
 // ---------- State ----------
 let state = loadState();
@@ -577,7 +583,7 @@ function render() {
   const fmt = (v, d = 0) => Number.isFinite(v) ? v.toLocaleString('en-US', { maximumFractionDigits: d, minimumFractionDigits: d }) : '—';
   $('results').querySelector('tbody').innerHTML = rows.map(r => `
     <tr>
-      <td>${esc(r.name)}</td>
+      <td class="mob"><span class="pic">${MOB_IMG[r.name] ? `<img src="img/${MOB_IMG[r.name]}" alt="" decoding="sync">` : ''}</span>${esc(r.name)}</td>
       <td class="num">${r.lvl}</td>
       <td class="num">${fmt(r.hp)}</td>
       <td class="num">${r.mdef}</td>
