@@ -75,8 +75,9 @@
   .alt { color: var(--muted); font-size: 12px; }
   .bar { height: 4px; background: var(--accent); border-radius: 2px; margin-top: 3px; opacity: .7; }
   .gains { display: flex; gap: 6px; flex-wrap: wrap; direction: ltr; cursor: help; }
-  .gains span { background: var(--panel2); border: 1px solid var(--line); border-radius: 12px; padding: 2px 10px;
-    font-size: 13px; color: var(--muted); white-space: nowrap; }
+  .gains span { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 1px 10px 2px;
+    font-size: 13px; line-height: 17px; color: var(--muted); white-space: nowrap; }
+  .gains small { display: block; font-size: 10px; line-height: 11px; text-align: center; opacity: .8; }
   .gains b { color: var(--good); font-weight: 600; }
   .potion { display: flex; align-items: center; gap: 6px; margin: 6px 0; }
   .potion label { flex: 1; }
@@ -316,6 +317,15 @@ const POTIONS = {
   magic_potion: { name: 'Magic Potion', matk: 10, minutes: 10 },
 };
 
+// 100% "Lesser" scrolls: points per scroll and market price in mesos.
+const SCROLL_PRICE_DATE = '14.12.2026';
+const SCROLLS = {
+  int: [['Earring INT', 1, 37000], ['Overall Armor INT', 1, 123000], ['Cape INT', 1, 125000]],
+  matk: [['Wand Magic Attack', 2, 64000], ['Staff Magic Attack', 2, 67000], ['Gloves Magic Attack', 2, 125000]],
+  critRate: [['Gloves Crit. Rate', 1, 54000]],
+  critDmg: [['Earring Crit. Damage', 1, 800000]],
+};
+
 // Each class keeps its own character (level, stats, buffs, what-if bonus, skills).
 const PLAYER_KEYS = ['level', 'int', 'matk', 'buffOn', 'buffMatk', 'critRate', 'critDmg', 'potion', 'whatInt', 'whatMatk', 'whatCritRate', 'whatCritDmg', 'skillLv'];
 const DEFAULT_PROFILES = {
@@ -387,6 +397,7 @@ function loadState() {
         if (profiles[c]) profiles[c] = { ...profiles[c], ...p, skillLv: { ...profiles[c].skillLv, ...(p.skillLv || {}) } };
       }
       const s = { ...structuredClone(DEFAULTS), ...saved, profiles };
+      if (!(+s.maxLv > 0)) s.maxLv = '';
       if (!CLASSES[s.cls]) s.cls = DEFAULTS.cls;
       Object.assign(s, structuredClone(profiles[s.cls]));
       return s;
@@ -560,16 +571,32 @@ function run() {
   $('runStatus').textContent = `${n.toLocaleString()} הריגות למפלצת · ${Math.round(performance.now() - t0)}ms`;
 }
 
+function levelBounds() {
+  const lv = results.filter(r => state.showBosses || !r.boss).map(r => r.lvl);
+  return lv.length ? [Math.min(...lv), Math.max(...lv)] : [1, 200];
+}
+
+function setLevelFilter(id, value) {
+  const [lo, hi] = levelBounds(), v = +value;
+  state[id] = !v || (id === 'minLv' ? v <= lo : v >= hi) ? '' : v;
+}
+
 function render() {
   const q = $('search').value.trim().toLowerCase();
-  const minLv = state.minLv === '' ? -Infinity : +state.minLv;
-  const maxLv = state.maxLv === '' ? Infinity : +state.maxLv;
   // HP slider range follows the monsters that can be shown.
   const slider = $('minHp');
   const pool = results.filter(r => state.showBosses || !r.boss);
   slider.max = Math.ceil(Math.max(0, ...pool.map(r => r.hp)) / 50) * 50;
   slider.value = state.minHp || 0;
   $('minHpVal').textContent = (state.minHp || 0).toLocaleString('en-US');
+  // Level boxes always show the real limits; '' in the state means "no limit".
+  const [loLv, hiLv] = levelBounds();
+  for (const [id, limit] of [['minLv', loLv], ['maxLv', hiLv]]) {
+    $(id).min = loLv; $(id).max = hiLv;
+    if (document.activeElement !== $(id)) $(id).value = state[id] === '' ? limit : state[id];
+  }
+  const minLv = state.minLv === '' ? -Infinity : +state.minLv;
+  const maxLv = state.maxLv === '' ? Infinity : +state.maxLv;
   let rows = pool.filter(r => r.hp >= (state.minHp || 0)
     && r.lvl >= minLv && r.lvl <= maxLv && (!q || r.name.toLowerCase().includes(q)));
   const k = state.sortKey, dir = state.sortDir;
@@ -661,11 +688,17 @@ function renderGains(key) {
   const box = $('gains');
   if (!key) { box.innerHTML = ''; return; }
   const g = statGains(key);
-  const chip = (label, v) => `<span>+1 ${label} = <b>+${v.toFixed(2)}</b> damage</span>`;
-  box.innerHTML = chip('INT', g.int) + chip('M.ATT', g.matk) + chip('crit damage %', g.critDmg) + chip('crit rate %', g.critRate);
-  box.title = `תוספת לנזק הממוצע של הטלת ${SKILLS[key].name}, לפני הגנת המפלצת ואלמנט.\n`
-    + 'מחושב ישירות מהנוסחה, כולל קריטי.\n'
-    + 'Magic עולה רק בכל INT שני, ולכן המספר של INT הוא ממוצע לנקודה.';
+  const k = v => (v / 1000).toLocaleString('en-US', { maximumFractionDigits: 1 }) + 'k';
+  const about = `תוספת לנזק הממוצע של הטלת ${SKILLS[key].name}, לפני הגנת המפלצת ואלמנט. מחושב מהנוסחה, כולל קריטי.`;
+  const chip = (label, stat, note = '') => {
+    const list = SCROLLS[stat].map(([name, pts, price]) => ({ name, pts, price, per: price / pts })).sort((a, b) => a.per - b.per);
+    const title = [about, ...(note ? [note] : []), '', `מגילות Lesser (100%), מחירים מ-${SCROLL_PRICE_DATE}:`,
+      ...list.map(x => `${x.name}: +${x.pts} = ${k(x.price)}` + (x.pts > 1 ? ` (${k(x.per)} לנקודה)` : '')
+        + (g[stat] > 0 ? ` · ${k(x.per / g[stat])} לכל +1 damage` : ''))].join('\n');
+    return `<span title="${esc(title)}">+1 ${label} = <b>+${g[stat].toFixed(2)}</b> damage<small>from ${k(list[0].per)} mesos</small></span>`;
+  };
+  box.innerHTML = chip('INT', 'int', 'Magic עולה רק בכל INT שני, ולכן המספר הוא ממוצע לנקודה.')
+    + chip('M.ATT', 'matk') + chip('crit damage %', 'critDmg') + chip('crit rate %', 'critRate');
 }
 
 // ---------- Inputs ----------
@@ -708,7 +741,6 @@ function fillInputs() {
   $('buffOn').checked = !!state.buffOn;
   document.querySelectorAll('[data-potion]').forEach(el => el.checked = el.dataset.potion === state.potion);
   $('showBosses').checked = !!state.showBosses;
-  $('minLv').value = state.minLv; $('maxLv').value = state.maxLv;
   $('mobsCsv').value = state.mobsCsv;
   document.querySelectorAll('[data-skill]').forEach(el => el.value = state.skillLv[el.dataset.skill] ?? 0);
 }
@@ -730,7 +762,10 @@ function wire() {
   $('showBosses').addEventListener('change', e => { state.showBosses = e.target.checked; saveState(); render(); });
   $('cls').addEventListener('change', e => { storeProfile(); loadProfile(e.target.value); buildInputs(); fillInputs(); wireSkills(); scheduleRun(); });
   $('mobsCsv').addEventListener('input', e => { state.mobsCsv = e.target.value; scheduleRun(); });
-  ['minLv', 'maxLv'].forEach(f => $(f).addEventListener('input', e => { state[f] = e.target.value; saveState(); render(); }));
+  ['minLv', 'maxLv'].forEach(f => {
+    $(f).addEventListener('input', e => { setLevelFilter(f, e.target.value); saveState(); render(); });
+    $(f).addEventListener('blur', () => setTimeout(render));
+  });
   $('minHp').addEventListener('input', e => { state.minHp = +e.target.value; render(); });
   $('minHp').addEventListener('change', saveState);
   $('search').addEventListener('input', render);
